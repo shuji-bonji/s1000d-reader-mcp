@@ -208,6 +208,22 @@ describe('read_data_module', () => {
     expect(bom.data.content.refs).toEqual(r.data.content.refs);
     expect(bom.data.target.issue).toBe('4.1');
   });
+  it('管理された内容の印（authorityName・authorityDocument。Issue 4.0〜4.2）を、節点の authority に返す', async () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<dmodule xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.s1000d.org/S1000D_4-2/xml_schema_flat/descript.xsd">
+<identAndStatusSection><dmAddress><dmIdent>
+  <dmCode modelIdentCode="KENBAIKI" systemDiffCode="A" systemCode="10" subSystemCode="0" subSubSystemCode="0" assyCode="00" disassyCode="00" disassyCodeVariant="A" infoCode="040" infoCodeVariant="A" itemLocationCode="D"/>
+  <language languageIsoCode="ja" countryIsoCode="JP"/><issueInfo issueNumber="001" inWork="00"/>
+</dmIdent><dmAddressItems><issueDate year="2026" month="11" day="29"/><dmTitle><techName>券売機</techName><infoName>概要</infoName></dmTitle></dmAddressItems></dmAddress>
+<dmStatus><security securityClassification="01"/></dmStatus></identAndStatusSection>
+<content><description><levelledPara authorityName="xyz" authorityDocument="xyz-prod-1"><title>追加の説明</title><para>受け取った側が足した内容。</para></levelledPara><levelledPara><title>元の説明</title><para>本文。</para></levelledPara></description></content></dmodule>`;
+    const r = await call('read_data_module', { xml, verify: 'none', csdbDirs: [fixtures] });
+    expect(r.isError).toBe(false);
+    expect(r.data.content.blocks.map((n: { authority?: unknown }) => n.authority)).toEqual([
+      { name: 'xyz', document: 'xyz-prod-1' },
+      undefined,
+    ]);
+  });
   it('comment は、commentStatus の security から securityClassification を読む（Grok Build の所見 F-09）', async () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <comment xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.s1000d.org/S1000D_7/xml_schema_flat/comment.xsd">
