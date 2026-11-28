@@ -224,6 +224,25 @@ describe('read_data_module', () => {
       undefined,
     ]);
   });
+  it('内容を管理する機関（Issue 7 の controlAuthority）を、identAndStatus.controlAuthorities と節点の controlAuthorityRefs に返す', async () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<dmodule xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.s1000d.org/S1000D_7/xml_schema_flat/descript.xsd">
+<identAndStatusSection><dmAddress><dmIdent>
+  <dmCode modelIdentCode="KENBAIKI" systemDiffCode="A" systemCode="10" subSystemCode="0" subSubSystemCode="0" assyCode="00" disassyCode="00" disassyCodeVariant="A" infoCode="040" infoCodeVariant="A" itemLocationCode="D"/>
+  <language languageIsoCode="ja" countryIsoCode="JP"/><issueInfo issueNumber="001" inWork="00"/>
+</dmIdent><dmAddressItems><issueDate year="2026" month="11" day="29"/><dmTitle><techName>券売機</techName><infoName>概要</infoName></dmTitle></dmAddressItems></dmAddress>
+<dmStatus><security securityClassification="01"/><controlAuthorityGroup><controlAuthority id="ca-0001" controlAuthorityType="cat01" controlAuthoritySource="XYZ" controlAuthorityValue="XYZ-2026-01"><controlAuthorityText><para>変更しない文。</para></controlAuthorityText></controlAuthority><controlAuthority id="ca-0002" controlAuthorityType="cat10"/></controlAuthorityGroup></dmStatus></identAndStatusSection>
+<content><description><levelledPara controlAuthorityRefs="ca-0001 ca-0002"><title>管理された説明</title><para>本文。</para></levelledPara><levelledPara><title>元の説明</title><para>本文。</para></levelledPara></description></content></dmodule>`;
+    const r = await call('read_data_module', { xml, verify: 'none', csdbDirs: [fixtures] });
+    expect(r.isError).toBe(false);
+    expect(r.data.identAndStatus.controlAuthorities).toEqual([
+      { id: 'ca-0001', type: 'cat01', source: 'XYZ', value: 'XYZ-2026-01', text: '変更しない文。' },
+      { id: 'ca-0002', type: 'cat10' },
+    ]);
+    expect(
+      r.data.content.blocks.map((n: { controlAuthorityRefs?: string[] }) => n.controlAuthorityRefs),
+    ).toEqual([['ca-0001', 'ca-0002'], undefined]);
+  });
   it('comment は、commentStatus の security から securityClassification を読む（Grok Build の所見 F-09）', async () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <comment xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.s1000d.org/S1000D_7/xml_schema_flat/comment.xsd">

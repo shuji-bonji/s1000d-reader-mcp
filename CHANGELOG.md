@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.0 (2026-11-29)
+
+依存の `@shuji-bonji/s1000d-core` を `^0.21.0` に上げました。
+
+### 追加
+
+- **`read_data_module` の応答に、S1000D Issue 7 の「内容を管理する機関」（`controlAuthority`）を足しました**（[shuji-bonji/s1000d-stack#26](https://github.com/shuji-bonji/s1000d-stack/issues/26)）。
+  - `identAndStatus.controlAuthorities`: `dmStatus/controlAuthorityGroup` の `controlAuthority` を、並びの順に返します（`id`・`type`・`source`・`value`・`text`・`dmRef`・`symbols`・`applicRefId`・`attrs`）。
+  - 本文の節点の `controlAuthorityRefs`: その要素が指している機関の id を、書かれた順に返します。
+  - 値は解釈しません。`type`（`controlAuthorityType` の `cat01` など）の意味は、プロジェクトが決めます。
+  - Issue 4.0〜4.2 の `authorityName`・`authorityDocument` は、0.17.0 から節点の `authority` に返しています。
+
 ## 0.17.0 (2026-11-28)
 
 S1000D Issue 4.0・4.1 の配布物で動かして見つかった問題への対応です（hub の `docs/notes/issue-4.0-4.1-survey.md`）。
