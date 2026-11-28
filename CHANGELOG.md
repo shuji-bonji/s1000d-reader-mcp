@@ -4,8 +4,7 @@
 
 S1000D Issue 4.0・4.1 の配布物で動かして見つかった問題への対応です（hub の `docs/notes/issue-4.0-4.1-survey.md`）。
 
-> [!IMPORTANT]
-> s1000d-core 0.19.0 が要ります。core を公開した後に、`package.json` の依存を `^0.19.0` に上げてください。
+依存の `@shuji-bonji/s1000d-core` を `^0.19.0` に上げました。
 
 ### 追加
 
@@ -13,7 +12,7 @@ S1000D Issue 4.0・4.1 の配布物で動かして見つかった問題への対
 
 - **優先して使う XSD のフォルダーを、利用者が選べます**（[shuji-bonji/s1000d-stack#25](https://github.com/shuji-bonji/s1000d-stack/issues/25)）。環境変数 `S1000D_SCHEMA_DIR` か、設定ファイルの `"schemaDirs"` に書いたフォルダーの XSD を、同じ版のほかの XSD より先に使います。s1000d-verify-mcp 0.12.0 と同じ設定です。
 
-### core 0.19.0 に上げると変わること
+### core 0.19.0 に上げたことで変わること
 
 - **先頭に BOM（U+FEFF）がある XML を読めます**（[shuji-bonji/s1000d-stack#23](https://github.com/shuji-bonji/s1000d-stack/issues/23)）。これまでは、整形式でないとして誤りを返していました。
 - `brex` を省いたときの既定 BREX は、同じ DMC の中で発行番号のいちばん大きいものになります。
