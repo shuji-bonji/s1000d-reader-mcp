@@ -179,6 +179,35 @@ describe('list_data_modules', () => {
 });
 
 describe('read_data_module', () => {
+  it('内容部の先頭の参照の一覧（content/refs）を content.refs に返し、題名を落とさない。BOM で始まる XML も読める', async () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<dmodule xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.s1000d.org/S1000D_4-1/xml_schema_flat/descript.xsd">
+<identAndStatusSection><dmAddress><dmIdent>
+  <dmCode modelIdentCode="KENBAIKI" systemDiffCode="A" systemCode="10" subSystemCode="0" subSubSystemCode="0" assyCode="00" disassyCode="00" disassyCodeVariant="A" infoCode="040" infoCodeVariant="A" itemLocationCode="D"/>
+  <language languageIsoCode="ja" countryIsoCode="JP"/><issueInfo issueNumber="001" inWork="00"/>
+</dmIdent><dmAddressItems><issueDate year="2026" month="11" day="28"/><dmTitle><techName>券売機</techName><infoName>概要</infoName></dmTitle></dmAddressItems></dmAddress>
+<dmStatus><security securityClassification="01"/></dmStatus></identAndStatusSection>
+<content><refs><dmRef><dmRefIdent><dmCode modelIdentCode="KENBAIKI" systemDiffCode="A" systemCode="10" subSystemCode="0" subSubSystemCode="0" assyCode="00" disassyCode="00" disassyCodeVariant="A" infoCode="520" infoCodeVariant="A" itemLocationCode="D"/></dmRefIdent><dmRefAddressItems><dmTitle><techName>券売機</techName><infoName>電源の切り方</infoName></dmTitle></dmRefAddressItems></dmRef></refs>
+<description><para>本文。</para></description></content></dmodule>`;
+    const r = await call('read_data_module', { xml, verify: 'none', csdbDirs: [fixtures] });
+    expect(r.isError).toBe(false);
+    expect(r.data.content.refs).toEqual([
+      expect.objectContaining({
+        kind: 'dmRef',
+        target: 'KENBAIKI-A-10-00-00-00A-520A-D',
+        title: '券売機 - 電源の切り方',
+      }),
+    ]);
+    expect(JSON.stringify(r.data.content.blocks)).not.toContain('電源の切り方');
+    const bom = await call('read_data_module', {
+      xml: String.fromCharCode(0xfeff) + xml,
+      verify: 'none',
+      csdbDirs: [fixtures],
+    });
+    expect(bom.isError).toBe(false);
+    expect(bom.data.content.refs).toEqual(r.data.content.refs);
+    expect(bom.data.target.issue).toBe('4.1');
+  });
   it('comment は、commentStatus の security から securityClassification を読む（Grok Build の所見 F-09）', async () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <comment xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.s1000d.org/S1000D_7/xml_schema_flat/comment.xsd">

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.17.0 (2026-11-28)
+
+S1000D Issue 4.0・4.1 の配布物で動かして見つかった問題への対応です（hub の `docs/notes/issue-4.0-4.1-survey.md`）。
+
+> [!IMPORTANT]
+> s1000d-core 0.19.0 が要ります。core を公開した後に、`package.json` の依存を `^0.19.0` に上げてください。
+
+### 追加
+
+- **`read_data_module` の応答に、内容部の先頭の参照の一覧（`content.refs`）を足しました**（[shuji-bonji/s1000d-stack#24](https://github.com/shuji-bonji/s1000d-stack/issues/24)）。`content/refs` に書かれた参照を、書かれた順に返します。`dmRef` が題名（`dmRefAddressItems/dmTitle`）を持つときは、`title`・`techName`・`infoName` に入ります。これまでは、この題名が応答のどこにも無く、`notReadElements` にも出ていませんでした。`content/refs` が無い DM には付きません。`section` が `outline` のときは付きません。`content.blocks` と `references` は変わりません。
+
+### core 0.19.0 に上げると変わること
+
+- **先頭に BOM（U+FEFF）がある XML を読めます**（[shuji-bonji/s1000d-stack#23](https://github.com/shuji-bonji/s1000d-stack/issues/23)）。これまでは、整形式でないとして誤りを返していました。
+- `brex` を省いたときの既定 BREX は、同じ DMC の中で発行番号のいちばん大きいものになります。
+
 ## 0.16.0 (2026-11-24)
 
 Grok Build の試用（2026-11-05）の所見のうち、未確認だった 2 件を直しました（hub の `eval/hosts/grok-build/reports/2026-11/FINDINGS.md` の F-09・F-11）。

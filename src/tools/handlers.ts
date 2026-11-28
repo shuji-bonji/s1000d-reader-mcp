@@ -445,6 +445,8 @@ async function readDataModule(args: Args) {
       structured: content.structured,
       size: measureContent(content.blocks),
       blocks: includeLocation ? blocks : stripLocationDeep(blocks),
+      // 内容部の先頭の参照の一覧（content/refs）。書かれているときだけ付く。blocks には入らない
+      ...(content.refs ? { refs: content.refs } : {}),
       unknownElements: content.unknownElements,
       notReadElements: content.notReadElements,
       changeMarks: content.changeMarks,
