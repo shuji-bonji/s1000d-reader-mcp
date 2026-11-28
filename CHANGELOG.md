@@ -11,6 +11,8 @@ S1000D Issue 4.0・4.1 の配布物で動かして見つかった問題への対
 
 - **`read_data_module` の応答に、内容部の先頭の参照の一覧（`content.refs`）を足しました**（[shuji-bonji/s1000d-stack#24](https://github.com/shuji-bonji/s1000d-stack/issues/24)）。`content/refs` に書かれた参照を、書かれた順に返します。`dmRef` が題名（`dmRefAddressItems/dmTitle`）を持つときは、`title`・`techName`・`infoName` に入ります。これまでは、この題名が応答のどこにも無く、`notReadElements` にも出ていませんでした。`content/refs` が無い DM には付きません。`section` が `outline` のときは付きません。`content.blocks` と `references` は変わりません。
 
+- **優先して使う XSD のフォルダーを、利用者が選べます**（[shuji-bonji/s1000d-stack#25](https://github.com/shuji-bonji/s1000d-stack/issues/25)）。環境変数 `S1000D_SCHEMA_DIR` か、設定ファイルの `"schemaDirs"` に書いたフォルダーの XSD を、同じ版のほかの XSD より先に使います。s1000d-verify-mcp 0.12.0 と同じ設定です。
+
 ### core 0.19.0 に上げると変わること
 
 - **先頭に BOM（U+FEFF）がある XML を読めます**（[shuji-bonji/s1000d-stack#23](https://github.com/shuji-bonji/s1000d-stack/issues/23)）。これまでは、整形式でないとして誤りを返していました。
