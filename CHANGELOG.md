@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.20.0 (2026-13-02)
+
+依存の `@shuji-bonji/s1000d-core` を `^0.26.0` に上げました（[shuji-bonji/s1000d-stack#36](https://github.com/shuji-bonji/s1000d-stack/issues/36)）。
+
+> [!IMPORTANT]
+> 既存の結果が変わります。`xsi:noNamespaceSchemaLocation` で `S1000D_4-1-A` を宣言した文書は、読み取った S1000D の版が `4.1` ではなく `4.1.A` になります。Issue 4.1 の配布物を置いた環境では、その文書を Patch 4.1.A の XSD だけで検証します。`S1000D_4-1` を宣言した文書は、Patch 4.1.A の XSD を使わなくなります。
+
+### 変更
+
+- 文書の版と XSD の版を、パッチの英字まで比べます（s1000d-core 0.26.0）。`4.1` と `4.1.A` は別の版です。数字のパッチ（`4.0.1`・`4.0.2`）と、Issue 4.2・7 の結果は変わりません。
+
 ## 0.19.0 (2026-11-30)
 
 文書の版と違う版の XSD では、検証しないようにしました（[shuji-bonji/s1000d-stack#33](https://github.com/shuji-bonji/s1000d-stack/issues/33)）。依存の `@shuji-bonji/s1000d-core` を `^0.25.0` に上げました。
