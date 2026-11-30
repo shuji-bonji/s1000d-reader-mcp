@@ -33,6 +33,8 @@ S1000D® のデータモジュールとパブリケーションモジュール�
 
 既定では XSD 検証だけを行います（`verify: "schema"`）。`verify: "full"` で BREX の連鎖への照合と参照の解決も行い、`verify: "none"` で省きます。省いた工程は `not-run`、XSD が見つからなければ `schema-not-found` と明記され、どちらも `valid` ではありません。XSD に違反した文書は要素の位置が仕様と違う可能性があるため、本文の読み取りも疑ってください。
 
+検証に使う XSD は、文書の版（`xsi:noNamespaceSchemaLocation` の `S1000D_<版>`）と同じ版のものだけです。別の版の XSD しか無いときは、文書を読んだうえで `schema-not-found` を返し、`verification.schema.missingIssue`（例: `{ "needed": "4.0", "found": ["7"] }`）で足りない版を、`_notes` で配布物を入手して `S1000D_SPEC_DIR` の下に置くまでの操作を伝えます。
+
 ### 機密区分（`securityClassification`）と大きさ（`size`）
 
 `read_data_module` と `read_publication_module` の応答は、先頭に必ず `securityClassification` を持ちます。`dataModule`（識別・状態部の値）と `inContent`（本文の要素に付いた値ごとの数）で、値の意味はサーバーでは解釈しません（S1000D は値の意味をプロジェクトに委ねています）。エージェントは本文を引用する前にこれを見て扱いを決められます。本文には `size`（節点数・文字数・種類ごとの数・警告の数）が付くので、読む量の見当を付けられます。

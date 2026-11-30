@@ -2,7 +2,7 @@
  * サーバを InMemoryTransport で叩き、ツール定義とハンドラの対応、各ツールの応答の形を確かめる。
  * テストデータは自作（券売機: 説明 DM、手順 DM、ACT、BREX 2 層、PM）。配布物は使わない。
  */
-import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -431,6 +431,38 @@ describe('read_data_module', () => {
     const none = await call('read_data_module', { dmc: PROCED, csdbDirs: [fixtures] });
     expect(none.data.content.changeMarks).toEqual([]);
     expect(none.data.identAndStatus.reasonForUpdates).toBeUndefined();
+  });
+
+  it('文書の版と違う版の XSD しか無いと、読んだうえで schema-not-found と足りない版、入手までの操作を返す（#33）', async () => {
+    // 置いてある XSD は Issue 4.2 だけ（版だけを書いた自作の brex.xsd）。フィクスチャの DM は Issue 7
+    const spec = mkdtempSync(join(tmpdir(), 's1000d-reader-mcp-spec-'));
+    const flat = join(spec, 'schemas', 'xml_schema_flat');
+    mkdirSync(flat, { recursive: true });
+    writeFileSync(
+      join(flat, 'brex.xsd'),
+      '<?xml version="1.0"?><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:annotation><xs:documentation>Issue number: 4.2</xs:documentation></xs:annotation><xs:element name="dmodule"/></xs:schema>',
+    );
+    process.env.S1000D_SPEC_DIR = spec;
+    clearCaches();
+    try {
+      const r = await call('read_data_module', { dmc: PROCED, csdbDirs: [fixtures] });
+      expect(r.isError).toBe(false);
+      expect(r.data.identAndStatus.techName).toBe('前面扉');
+      expect(r.data.verification.target.issue).toBe('7');
+      expect(r.data.verification.schema.state).toBe('schema-not-found');
+      expect(r.data.verification.schema.missingIssue).toEqual({ needed: '7', found: ['4.2'] });
+      expect(r.data._notes[0]).toContain('XSD validation was NOT run');
+      expect(r.data._notes[0]).toContain('Issue 7');
+      expect(r.data._notes[0]).toContain('https://users.s1000d.org/');
+    } finally {
+      delete process.env.S1000D_SPEC_DIR;
+      clearCaches();
+      rmSync(spec, { recursive: true, force: true });
+    }
+    // 配布物が無いとき（no-schema-dir）は、この注記は付かない
+    const none = await call('read_data_module', { dmc: PROCED, csdbDirs: [fixtures] });
+    expect(none.data.verification.schema.missingIssue).toBeUndefined();
+    expect(none.data._notes.some((n: string) => n.includes('NOT run'))).toBe(false);
   });
 
   it('product 無し: 本文の構造と verification を返し、適用性は undetermined で displayText だけ', async () => {

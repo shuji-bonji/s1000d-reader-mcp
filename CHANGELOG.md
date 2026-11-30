@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.19.0 (2026-11-30)
+
+文書の版と違う版の XSD では、検証しないようにしました（[shuji-bonji/s1000d-stack#33](https://github.com/shuji-bonji/s1000d-stack/issues/33)）。依存の `@shuji-bonji/s1000d-core` を `^0.24.0` に上げました。
+
+> [!IMPORTANT]
+> 既存の結果が変わります。配布物を 1 つの版しか置いていない環境で、別の版の文書を読むと、これまでは `verification.schema.state` が `valid` か `invalid` でしたが、`schema-not-found` になります。文書の構造は、これまでどおり読んで返します。
+
+### 変更
+
+- **`verification` の XSD 検証は、文書の版と同じ版の XSD だけを使います**（s1000d-core 0.24.0）。別の版の XSD しか無いときは、`verification.schema.missingIssue`（例: `{ "needed": "4.0", "found": ["7"] }`）が足りない版を返します。`read_data_module`・`read_publication_module`・`read_icn_metadata` に当てはまります。
+
+### 追加
+
+- **足りない版の配布物を置くまでの操作を、`_notes` の先頭に書きます。** 入手先（[S1000D Downloads](https://users.s1000d.org/)）、展開する場所（`S1000D_SPEC_DIR` の下）、s1000d-verify-mcp の `list_schemas` での確かめ方です。
+- `verification.schema.issueNotCompared`（`document` / `schema` / `both`）。文書の版か XSD の版が読めず、比べられないまま検証したときに付き、`_notes` にも書きます。
+
+### テスト
+
+- 自作のテストを 1 件足しました（`src/server.test.ts`）。
+
 ## 0.18.0 (2026-11-29)
 
 依存の `@shuji-bonji/s1000d-core` を `^0.21.0` に上げました。

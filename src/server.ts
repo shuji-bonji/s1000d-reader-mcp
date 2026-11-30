@@ -2,7 +2,8 @@
  * s1000d-reader-mcp の組み立て。index.ts は起動だけを担い、テストからはこの関数を直接叩く。
  */
 import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
-import { ENV, PACKAGE_INFO, SERVER_INFO } from './config.js';
+import { schemaIssueNotes, type VerificationStatus } from '@shuji-bonji/s1000d-core';
+import { ENV, PACKAGE_INFO, SERVER_INFO, specDir } from './config.js';
 import { tools } from './tools/definitions.js';
 import { toolHandlers } from './tools/handlers.js';
 import { ToolInputError } from './errors.js';
@@ -24,7 +25,7 @@ It does NOT do the following:
 - It does not summarize or translate. It keeps headings, step numbers, admonition levels and references ([→ DMC title] inline and in refs) so you can.
 - It does not ship any S1000D specification, XSD or sample. XSD validation needs ${ENV.specDir} (the extracted S1000D distribution) or {"specDir": "/absolute/path"} in ~/.config/s1000d-stack/config.json (for hosts that do not pass environment variables to plugins); the CSDB is found via ${ENV.csdbDirs}, "csdbDirs" in that config file, or the "csdbDirs" argument. When the "csdbDirs" argument is given, it replaces the other two (it is not added to them); folders that do not exist are skipped and listed in _notes.
 
-Reading results: if verification.schema is schema-not-found or invalid, the structure may be misread — say so. Elements the reader does not know are kept as kind "unknown" with their text and counted in content.unknownElements. Elements and attributes the reader knows but does not read (behavior, pubMedia, the second identNumber of an lru and so on) are counted in content.notReadElements: when it is not empty, the data module holds content that is not in the response — say so. Data module kinds other than descript / proced / process / fault / pm return structured: false with identAndStatus only (and content.changeMarks).
+Reading results: if verification.schema is schema-not-found or invalid, the structure may be misread — say so. A document is validated only against the XSD of its own S1000D issue. When only the schemas of another issue are present, verification.schema is schema-not-found with missingIssue {"needed", "found"}: the document is still read, but tell the user that the distribution of the "needed" issue is missing and give the steps in _notes; do not say the document was validated. Elements the reader does not know are kept as kind "unknown" with their text and counted in content.unknownElements. Elements and attributes the reader knows but does not read (behavior, pubMedia, the second identNumber of an lru and so on) are counted in content.notReadElements: when it is not empty, the data module holds content that is not in the response — say so. Data module kinds other than descript / proced / process / fault / pm return structured: false with identAndStatus only (and content.changeMarks).
 
 Change marking: identAndStatus.reasonForUpdates lists the reasons for update (id, updateReasonType, updateHighlight, paragraphs) as written. A node or a reference whose element carries changeType / changeMark / reasonForUpdateRefIds has them in "change". content.changeMarks lists every element of the data module that carries one of the three attributes, and every changeInline, with its path — including elements that are not nodes (a title, a table row, a paragraph joined into the text of a step) and elements of data modules that are not structured. The values are returned as written; the server does not say what was changed or whether the marking follows the specification. References to the specification (modelIdentCode "S1000D") are not listed as unresolved.
 
@@ -45,7 +46,23 @@ function responseText(body: unknown): string {
     body && typeof body === 'object' && !Array.isArray(body)
       ? (body as Record<string, unknown>)
       : { result: body };
-  return JSON.stringify({ ...obj, _server: SERVER_INFO }, null, 2);
+  return JSON.stringify({ ...withSchemaIssueNotes(obj), _server: SERVER_INFO }, null, 2);
+}
+
+/**
+ * 応答に `verification` があり、文書の版と XSD の版に食い違いがある（または比べられなかった）とき、
+ * `_notes` の先頭に注記を足す（shuji-bonji/s1000d-stack#33）。どのツールの応答も同じ文になるよう、ここで足す。
+ * `verification` は、検証状態の全体（`schema` を持つ）か、XSD の状態だけ（read_icn_metadata）のどちらか
+ */
+function withSchemaIssueNotes(obj: Record<string, unknown>): Record<string, unknown> {
+  const v = obj.verification as VerificationStatus | VerificationStatus['schema'] | undefined;
+  if (!v || typeof v !== 'object') return obj;
+  const schema = 'schema' in v ? v.schema : v;
+  if (!schema || typeof schema !== 'object' || !('state' in schema)) return obj;
+  const notes = schemaIssueNotes(schema, specDir());
+  if (notes.length === 0) return obj;
+  const existing = Array.isArray(obj._notes) ? (obj._notes as unknown[]) : [];
+  return { ...obj, _notes: [...notes, ...existing] };
 }
 
 export function buildServer(): McpServer {

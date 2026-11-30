@@ -33,6 +33,8 @@ The server does not return `assert` / `evaluate` expressions. Look up the attrib
 
 By default the server runs XSD validation only (`verify: "schema"`). `verify: "full"` also checks against the BREX (Business Rules Exchange) chain and resolves references; `verify: "none"` skips them. A skipped step is reported as `not-run`, and a missing XSD as `schema-not-found`; neither is `valid`. In a document that violates the XSD, elements may be in positions that differ from the specification, so treat the reading of the body with suspicion as well.
 
+Only the XSD of the same issue as the document (`S1000D_<issue>` in `xsi:noNamespaceSchemaLocation`) is used. When only the XSD of another issue is present, the document is still read, the result is `schema-not-found`, `verification.schema.missingIssue` (for example `{ "needed": "4.0", "found": ["7"] }`) names the missing issue, and `_notes` gives the steps to get that distribution and put it under `S1000D_SPEC_DIR`.
+
 ### Security classification (`securityClassification`) and size (`size`)
 
 Every `read_data_module` and `read_publication_module` response starts with `securityClassification`: `dataModule` (the value in the identification and status section) and `inContent` (the number of body elements per value). The server does not interpret the values (S1000D leaves their meaning to the project). An agent can decide how to handle the content before quoting it. The body carries `size` (nodes, characters, count per kind, number of warnings) so the amount to read can be estimated.
