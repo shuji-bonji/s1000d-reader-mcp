@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.21.0 (2026-12-01)
+
+既定 BREX を、文書の S1000D の版に合わせて扱います（[shuji-bonji/s1000d-stack#34](https://github.com/shuji-bonji/s1000d-stack/issues/34)）。依存の `@shuji-bonji/s1000d-core` を `^0.27.0` に上げました。
+
+> [!IMPORTANT]
+> 既存の結果が変わります。
+>
+> - 文書か、連鎖の中の BREX が、文書と違う S1000D の版の既定 BREX を `brexDmRef` で指しているとき、その既定 BREX には照合しません。`verification.brex.state` は、これまでの `passed`（または `violations`）ではなく `incomplete` になり、`verification.brex.missingIssue`（例: `{ "needed": "4.2", "found": ["7"] }`）が付きます。
+> - `verification.brex` に `defaultBrexReached` が増えます。連鎖が、自分自身を参照する自作の BREX で終わるときは `false` で、`state` は `passed` のままです。`_notes` に、既定 BREX の決まりには照合していないことを書きます。
+
+### 変更
+
+- 違う版の既定 BREX には照合しません（s1000d-core 0.27.0）。版は、パッチを外した元の版で比べます。
+- 応答に検証状態の全体（`verification.brex`）があるとき、`_notes` の先頭に、上の 2 つの場合の文を足します。
+
 ## 0.20.0 (2026-13-02)
 
 依存の `@shuji-bonji/s1000d-core` を `^0.26.0` に上げました（[shuji-bonji/s1000d-stack#36](https://github.com/shuji-bonji/s1000d-stack/issues/36)）。

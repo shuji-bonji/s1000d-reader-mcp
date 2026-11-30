@@ -2,7 +2,11 @@
  * s1000d-reader-mcp の組み立て。index.ts は起動だけを担い、テストからはこの関数を直接叩く。
  */
 import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
-import { schemaIssueNotes, type VerificationStatus } from '@shuji-bonji/s1000d-core';
+import {
+  brexIssueNotes,
+  schemaIssueNotes,
+  type VerificationStatus,
+} from '@shuji-bonji/s1000d-core';
 import { ENV, PACKAGE_INFO, SERVER_INFO, specDir } from './config.js';
 import { tools } from './tools/definitions.js';
 import { toolHandlers } from './tools/handlers.js';
@@ -59,7 +63,14 @@ function withSchemaIssueNotes(obj: Record<string, unknown>): Record<string, unkn
   if (!v || typeof v !== 'object') return obj;
   const schema = 'schema' in v ? v.schema : v;
   if (!schema || typeof schema !== 'object' || !('state' in schema)) return obj;
-  const notes = schemaIssueNotes(schema, specDir());
+  // 既定 BREX にかかわる注記（#34）は、検証状態の全体があるときだけ足す
+  const brex = 'schema' in v && 'brex' in v ? v.brex : undefined;
+  const notes = [
+    ...schemaIssueNotes(schema, specDir()),
+    ...(brex && typeof brex === 'object' && Array.isArray(brex.unresolved)
+      ? brexIssueNotes(brex)
+      : []),
+  ];
   if (notes.length === 0) return obj;
   const existing = Array.isArray(obj._notes) ? (obj._notes as unknown[]) : [];
   return { ...obj, _notes: [...notes, ...existing] };
