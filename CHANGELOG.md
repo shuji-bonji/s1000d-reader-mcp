@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.24.0 (2026-12-04)
+
+`target` と `verification.target` に、DML・DDN・データ更新ファイル（UPF）・ICN メタデータファイル（IMF）・SCORM コンテンツパッケージの識別が入るようになりました（[shuji-bonji/s1000d-stack#41](https://github.com/shuji-bonji/s1000d-stack/issues/41)、D-51）。依存の `@shuji-bonji/s1000d-core` を `^0.30.0` に上げました。コードの変更は、依存の更新だけです。
+
+これまで、これらの文書の `target` は、`path`・`schemaName`・`issue` だけでした。XML を文字列で渡すと `path` も無く、どの文書の結果かを応答から読み取れませんでした。
+
+欄が増えるだけで、いまある欄の値は変わりません。
+
+- `dmlCode`・`ddnCode`・`updateCode`・`scormContentPackageCode` は、`dmCode`・`pmCode` と同じく属性のオブジェクトです。`imfCode` は、`imfCode/@imfIdentIcn` に書かれた文字列のままです。
+- `issueInfo` が、DML・UPF・IMF・SCORM コンテンツパッケージでも入ります。DDN と comment は、識別に `issueInfo` がありません。
+- コードの要素が無い、または属性が欠けている文書では、その欄を付けません。
+
+### テスト
+
+- 自作のテストを 1 件足しました（`src/server.test.ts`）。
+
 ## 0.23.0 (2026-12-03)
 
 データモジュール・パブリケーションモジュール・コメント以外の文書も、状態部の `brexDmRef` を読んで BREX に照合します（[shuji-bonji/s1000d-stack#39](https://github.com/shuji-bonji/s1000d-stack/issues/39)、D-50）。依存の `@shuji-bonji/s1000d-core` を `^0.29.0` に上げました。

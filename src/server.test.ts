@@ -2,7 +2,15 @@
  * サーバを InMemoryTransport で叩き、ツール定義とハンドラの対応、各ツールの応答の形を確かめる。
  * テストデータは自作（券売機: 説明 DM、手順 DM、ACT、BREX 2 層、PM）。配布物は使わない。
  */
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -687,5 +695,30 @@ describe('起動後に増えたファイル', () => {
       rmSync(csdb, { recursive: true, force: true });
       clearCaches();
     }
+  });
+});
+
+describe('target に、DM 以外の文書の識別が入る（#41）', () => {
+  it('read_data_module: DML を XML の文字列で渡しても、target と verification.target に dmlCode と発行番号が入る', async () => {
+    const xml = readFileSync(join(fixtures, 'DML-KENBAIKI-K0001-S-2026-00001_001-00.XML'), 'utf8');
+    const r = await call('read_data_module', {
+      xml,
+      section: 'identAndStatus',
+      verify: 'none',
+      csdbDirs: [fixtures],
+    });
+    const expected = {
+      dmlCode: {
+        modelIdentCode: 'KENBAIKI',
+        senderIdent: 'K0001',
+        dmlType: 's',
+        yearOfDataIssue: '2026',
+        seqNumber: '00001',
+      },
+      issueInfo: { issueNumber: '001', inWork: '00' },
+      schemaName: 'dml',
+    };
+    expect(r.data.target).toMatchObject(expected);
+    expect(r.data.verification.target).toMatchObject(expected);
   });
 });
