@@ -3,6 +3,7 @@
  */
 import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
 import {
+  OutsideAllowedDirsError,
   brexIssueNotes,
   schemaIssueNotes,
   type VerificationStatus,
@@ -37,7 +38,7 @@ Costly options: read_data_module with verify="full" runs BREX checks (about 0.1 
 
 Budget: on a large data module call read_data_module with section "outline" first. It returns headings, step numbers, the first sentence of each and the size of each subtree (nodes / chars / warnings), without the body or the references; content.size says how big the full body is. Then read section "content" (optionally with maxNodes) once you know what you need.
 
-An input the server cannot use comes back as {"error": {"code": "...", "path": "/path", "detail": "..."}} (not as a tool failure), in the same shape as s1000d-writer-mcp. code is "file-not-found" (the file at that argument does not exist), "no-csdb" (no CSDB folder exists; pass "csdbDirs"), "not-found" (the DMC, PMC or ICN is not in the CSDB) or "input-error" (the argument is malformed or missing). path names the argument to fix. Fix it and call again.
+An input the server cannot use comes back as {"error": {"code": "...", "path": "/path", "detail": "..."}} (not as a tool failure), in the same shape as s1000d-writer-mcp. code is "file-not-found" (the file at that argument does not exist), "no-csdb" (no CSDB folder exists; pass "csdbDirs"), "not-found" (the DMC, PMC or ICN is not in the CSDB) or "input-error" (the argument is malformed or missing). path names the argument to fix. Fix it and call again. Code "outside-allowed-dirs" means a path argument is outside the folders the user allowed (S1000D_ALLOWED_DIRS, or "allowedDirs" in the config file; listed in allowedDirs): nothing was read or written. Use a path inside one of them; do not look for another path to get around it, and tell the user if the file they want is outside.
 
 Every response ends with "_server": {"name", "version", "core"}: the package name and version of the server that answered, and the version of @shuji-bonji/s1000d-core it has loaded. They describe the running process, not what is installed on disk. If they differ from the versions you expect (for example, a version published after the host was started), the host is still running an older process and must be restarted.`;
 
@@ -96,6 +97,19 @@ export function buildServer(): McpServer {
           return { content: [{ type: 'text' as const, text: responseText(result) }] };
         } catch (error) {
           // 呼び出し側が直せる、想定内の失敗は isError にせず、writer と同じ形で返す
+          // ツールの引数のパスが、許可したフォルダー（S1000D_ALLOWED_DIRS）の外。読み書きする前に断っている
+          if (error instanceof OutsideAllowedDirsError) {
+            const body = {
+              error: {
+                code: 'outside-allowed-dirs',
+                path: `/${error.argument}`,
+                detail: error.message,
+                reason: error.reason,
+                allowedDirs: error.allowedDirs,
+              },
+            };
+            return { content: [{ type: 'text' as const, text: responseText(body) }] };
+          }
           if (error instanceof ToolInputError) {
             const body = { error: { code: error.code, path: error.path, detail: error.detail } };
             return { content: [{ type: 'text' as const, text: responseText(body) }] };
