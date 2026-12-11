@@ -6,8 +6,7 @@
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import {
-  assertPathAllowed,
-  resolveAllowedDirs,
+  resolveReadPath,
   CsdbIndex,
   buildApplicRepository,
   createDirectoryBrexResolver,
@@ -34,53 +33,34 @@ import {
   stackConfigWarnings,
 } from '../config.js';
 
-export interface ContextOptions {
-  /** ツール引数で追加されたフォルダー */
-  extraDirs?: string[];
-}
+/**
+ * 0.26.0 まではツール引数の `csdbDirs`（extraDirs）を受け取っていた。引数は廃止し、CSDB は起動時の設定
+ * （S1000D_CSDB_DIR・設定ファイルの csdbDirs）だけで決める。関数の形は呼び出し側を変えないために残す
+ */
+export type ContextOptions = Record<string, never>;
 
 function existingDirs(dirs: string[]): string[] {
   return [...new Set(dirs.filter((d) => existsSync(d) && statSync(d).isDirectory()))];
 }
 
-/**
- * 指定されたフォルダーの並び。ツール引数の `csdbDirs` を渡したときはそれだけを使い、
- * 設定（S1000D_CSDB_DIR・設定ファイルの csdbDirs）は使わない。渡さないときは設定を使う
- */
-function requestedCsdbDirs(options: ContextOptions): string[] {
-  if (options.extraDirs !== undefined && options.extraDirs.length > 0) {
-    // ツールの引数で渡したフォルダーは、許可したフォルダー（S1000D_ALLOWED_DIRS）の中に限る。設定の CSDB は確かめない
-    const allowed = resolveAllowedDirs();
-    options.extraDirs.forEach((d, i) => assertPathAllowed(d, `csdbDirs/${i}`, allowed));
-    return options.extraDirs;
-  }
-  return csdbDirs();
-}
-
-/** CSDB として探すフォルダー（ツール引数の csdbDirs があればそれだけ。無ければ S1000D_CSDB_DIR・設定ファイル） */
-export function csdbSearchDirs(options: ContextOptions = {}): string[] {
-  return existingDirs(requestedCsdbDirs(options));
+/** CSDB として探すフォルダー（S1000D_CSDB_DIR・設定ファイル） */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- 呼び出し側の形を変えないため
+export function csdbSearchDirs(_options: ContextOptions = {}): string[] {
+  return existingDirs(csdbDirs());
 }
 
 /** 指定されたのに、存在しない（またはフォルダーでない）ために使わなかったもの */
-export function missingCsdbDirs(options: ContextOptions = {}): string[] {
-  return [
-    ...new Set(
-      requestedCsdbDirs(options).filter((d) => !(existsSync(d) && statSync(d).isDirectory())),
-    ),
-  ];
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- 呼び出し側の形を変えないため
+export function missingCsdbDirs(_options: ContextOptions = {}): string[] {
+  return [...new Set(csdbDirs().filter((d) => !(existsSync(d) && statSync(d).isDirectory())))];
 }
 
 /** 使わなかったフォルダーの注記（無ければ空） */
 export function missingCsdbDirsNotes(options: ContextOptions = {}): string[] {
   const missing = missingCsdbDirs(options);
   if (missing.length === 0) return [];
-  const from =
-    options.extraDirs !== undefined && options.extraDirs.length > 0
-      ? 'the csdbDirs argument'
-      : `${ENV.csdbDirs} / the config file`;
   return [
-    `These CSDB folders from ${from} do not exist or are not folders, and were not searched: ${missing.join(', ')}`,
+    `These CSDB folders from ${ENV.csdbDirs} / the config file do not exist or are not folders, and were not searched: ${missing.join(', ')}`,
   ];
 }
 
@@ -152,7 +132,11 @@ export function brexResolver(options: ContextOptions = {}): BrexResolver {
 }
 
 export function configNotes(options: ContextOptions = {}): string[] {
-  const notes: string[] = [...stackConfigWarnings(), ...missingCsdbDirsNotes(options)];
+  const notes: string[] = [
+    ...stackConfigWarnings(),
+    ...missingCsdbDirsNotes(options),
+    ...(csdbIndex(options)?.walkNotes ?? []),
+  ];
   if (!specDir()) {
     notes.push(
       `${ENV.specDir} is not set: verification.schema is reported as schema-not-found. ${specDirHint()}`,
@@ -164,7 +148,7 @@ export function configNotes(options: ContextOptions = {}): string[] {
   }
   if (csdbSearchDirs(options).length === 0) {
     notes.push(
-      `No CSDB folders: set ${ENV.csdbDirs}, add "csdbDirs" to ${stackConfig().configPath}, or pass "csdbDirs". References cannot be resolved and ACT/CCT/PCT cannot be found.`,
+      `No CSDB folders: set ${ENV.csdbDirs} or add "csdbDirs" to ${stackConfig().configPath}, then restart the client. References cannot be resolved and ACT/CCT/PCT cannot be found.`,
     );
   }
   return notes;
@@ -175,32 +159,45 @@ export function noCsdbError(options: ContextOptions = {}, purpose = ''): ToolInp
   const missing = missingCsdbDirs(options);
   return new ToolInputError(
     'no-csdb',
-    '/csdbDirs',
-    `No CSDB folders${purpose}. Pass "csdbDirs" or set ${ENV.csdbDirs}.` +
+    '/',
+    `No CSDB folders${purpose}. Set ${ENV.csdbDirs} or add "csdbDirs" to ${stackConfig().configPath}, then restart the client.` +
       (missing.length > 0
         ? ` These folders do not exist or are not folders: ${missing.join(', ')}`
         : ''),
   );
 }
 
-/** データモジュールの入力（パスか XML 文字列）を XML 文字列にする。`pathArg` は誤りのときに返す引数の名前 */
-export function loadXml(
+/**
+ * 引数のパスを、起動時に設定した場所（CSDB・入力の置き場所）の中の絶対パスにする。外・未設定なら、有無も確かめずに
+ * LocationError で断る。相対パスは、各置き場所を基準に解く（core の resolveReadPath）
+ */
+export function resolvePathArg(path: string, pathArg = 'path'): string {
+  return resolveReadPath(path, pathArg);
+}
+
+/**
+ * データモジュールの入力（パスか XML 文字列）を XML 文字列にする。`pathArg` は誤りのときに返す引数の名前。
+ * `path` は解いた絶対パス（相対パスで渡されたときも）
+ */
+export function loadXmlWithPath(
   input: { path?: string; xml?: string },
   maxBytes: number,
   pathArg = 'path',
-): string {
-  // path は、許可したフォルダー（S1000D_ALLOWED_DIRS）の外なら、有無も確かめずに断る。xml と一緒に渡されたときも
-  // 確かめる（writer は path へ書き戻すため）
-  if (input.path !== undefined && input.path.trim() !== '') assertPathAllowed(input.path, pathArg);
+): { xml: string; path?: string } {
+  // path は、設定した場所の外なら、有無も確かめずに断る。xml と一緒に渡されたときも確かめる
+  const path =
+    input.path !== undefined && input.path.trim() !== ''
+      ? resolvePathArg(input.path, pathArg)
+      : undefined;
   if (input.xml !== undefined && input.xml.trim() !== '') {
     if (Buffer.byteLength(input.xml, 'utf8') > maxBytes)
       throw new ToolInputError('input-error', '/xml', `Inline XML exceeds ${maxBytes} bytes`);
-    return input.xml;
+    return { xml: input.xml, path };
   }
-  if (input.path !== undefined && input.path.trim() !== '') {
-    if (!existsSync(input.path))
+  if (path !== undefined) {
+    if (!existsSync(path))
       throw new ToolInputError('file-not-found', `/${pathArg}`, `File not found: ${input.path}`);
-    return readFileSync(input.path, 'utf8');
+    return { xml: readFileSync(path, 'utf8'), path };
   }
   throw new ToolInputError(
     'input-error',
@@ -209,13 +206,22 @@ export function loadXml(
   );
 }
 
+/** `loadXmlWithPath` の XML だけ */
+export function loadXml(
+  input: { path?: string; xml?: string },
+  maxBytes: number,
+  pathArg = 'path',
+): string {
+  return loadXmlWithPath(input, maxBytes, pathArg).xml;
+}
+
 /** `path` か DMC（`dmc`）か PMC（`pmc`）の指定から XML を読む。DMC / PMC は CSDB から探す */
 export function loadObject(
   args: { path?: string; xml?: string; dmc?: string; pmc?: string },
   options: ContextOptions,
   maxBytes: number,
 ): { xml: string; path?: string } {
-  if (args.path || args.xml) return { xml: loadXml(args, maxBytes), path: args.path };
+  if (args.path || args.xml) return loadXmlWithPath(args, maxBytes);
   const index = csdbIndex(options);
   if (args.dmc) {
     const dmc = parseDmc(args.dmc);

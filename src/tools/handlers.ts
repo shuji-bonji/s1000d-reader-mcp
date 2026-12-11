@@ -41,6 +41,7 @@ import {
   csdbSearchDirs,
   loadObject,
   loadXml,
+  loadXmlWithPath,
   readDmByCode,
   readObjectText,
   schemaDirs,
@@ -201,7 +202,7 @@ function stripLocationDeep<
 }
 
 async function listDataModules(args: Args) {
-  const ctx: ContextOptions = { extraDirs: strArray(args.csdbDirs) };
+  const ctx: ContextOptions = {};
   const index = csdbIndex(ctx);
   if (!index) throw noCsdbError(ctx);
   const include = new Set(strArray(args.include) ?? ['dm']);
@@ -326,7 +327,7 @@ async function listDataModules(args: Args) {
 }
 
 async function readDataModule(args: Args) {
-  const ctx: ContextOptions = { extraDirs: strArray(args.csdbDirs) };
+  const ctx: ContextOptions = {};
   const { xml, path } = loadObject(
     { path: str(args.path), xml: str(args.xml), dmc: str(args.dmc) },
     ctx,
@@ -458,7 +459,7 @@ async function readDataModule(args: Args) {
 }
 
 async function readPublicationModule(args: Args) {
-  const ctx: ContextOptions = { extraDirs: strArray(args.csdbDirs) };
+  const ctx: ContextOptions = {};
   const { xml, path } = loadObject(
     { path: str(args.path), xml: str(args.xml), pmc: str(args.pmc) },
     ctx,
@@ -543,7 +544,7 @@ async function readPublicationModule(args: Args) {
 }
 
 async function resolveReference(args: Args) {
-  const ctx: ContextOptions = { extraDirs: strArray(args.csdbDirs) };
+  const ctx: ContextOptions = {};
   const index = csdbIndex(ctx);
   if (!index) throw noCsdbError(ctx);
   const describe = (o: CsdbObject) => ({
@@ -619,7 +620,7 @@ function propertiesUsed(expr: ApplicExpr | undefined, out: Set<string>): void {
 }
 
 async function describeApplicability(args: Args) {
-  const ctx: ContextOptions = { extraDirs: strArray(args.csdbDirs) };
+  const ctx: ContextOptions = {};
   const { xml } = loadObject(
     { path: str(args.path), xml: str(args.xml), dmc: str(args.dmc) },
     ctx,
@@ -673,12 +674,14 @@ async function describeApplicability(args: Args) {
 }
 
 async function readIcnMetadata(args: Args) {
-  const ctx: ContextOptions = { extraDirs: strArray(args.csdbDirs) };
+  const ctx: ContextOptions = {};
   let xml: string;
   let path: string | undefined;
   if (str(args.path) || str(args.xml)) {
-    path = str(args.path);
-    xml = loadXml({ path, xml: str(args.xml) }, LIMITS.maxInlineXmlBytes);
+    ({ xml, path } = loadXmlWithPath(
+      { path: str(args.path), xml: str(args.xml) },
+      LIMITS.maxInlineXmlBytes,
+    ));
   } else if (str(args.icn)) {
     const index = csdbIndex(ctx);
     if (!index) throw noCsdbError(ctx);

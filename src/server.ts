@@ -3,7 +3,11 @@
  */
 import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
 import {
-  OutsideAllowedDirsError,
+  CSDB_DIRS_ARGUMENT_REMOVED,
+  LOCATIONS_INSTRUCTIONS,
+  LocationError,
+  locationsInstructionsPrefix,
+  rejectRemovedArguments,
   brexIssueNotes,
   schemaIssueNotes,
   type VerificationStatus,
@@ -28,7 +32,7 @@ It does NOT do the following:
 - It does not return applicability expressions (assert/evaluate). The server evaluates them for the "product" you pass and returns applicable / notApplicable / undetermined with the human-readable displayText. "undetermined" means the product lacks a needed value (see reason) or no product was given — it is not "does not apply". Call describe_applicability to learn the attribute ids and values (ACT/CCT/PCT) and the values the PCT leaves unassigned.
 - It does not decide S1000D conformance and does not list BREX or XSD errors in detail; use s1000d-verify-mcp for that and s1000d-brex-mcp to explain BREX rules.
 - It does not summarize or translate. It keeps headings, step numbers, admonition levels and references ([→ DMC title] inline and in refs) so you can.
-- It does not ship any S1000D specification, XSD or sample. XSD validation needs ${ENV.specDir} (the extracted S1000D distribution) or {"specDir": "/absolute/path"} in ~/.config/s1000d-stack/config.json (for hosts that do not pass environment variables to plugins); the CSDB is found via ${ENV.csdbDirs}, "csdbDirs" in that config file, or the "csdbDirs" argument. When the "csdbDirs" argument is given, it replaces the other two (it is not added to them); folders that do not exist are skipped and listed in _notes.
+- It does not ship any S1000D specification, XSD or sample. XSD validation needs ${ENV.specDir} (the extracted S1000D distribution) or {"specDir": "/absolute/path"} in ~/.config/s1000d-stack/config.json (for hosts that do not pass environment variables to plugins); the CSDB is found via ${ENV.csdbDirs} or "csdbDirs" in that config file; folders that do not exist are skipped and listed in _notes.
 
 Reading results: if verification.schema is schema-not-found or invalid, the structure may be misread — say so. A document is validated only against the XSD of its own S1000D issue. When only the schemas of another issue are present, verification.schema is schema-not-found with missingIssue {"needed", "found"}: the document is still read, but tell the user that the distribution of the "needed" issue is missing and give the steps in _notes; do not say the document was validated. Elements the reader does not know are kept as kind "unknown" with their text and counted in content.unknownElements. Elements and attributes the reader knows but does not read (behavior, pubMedia, the second identNumber of an lru and so on) are counted in content.notReadElements: when it is not empty, the data module holds content that is not in the response — say so. Data module kinds other than descript / proced / process / fault / pm return structured: false with identAndStatus only (and content.changeMarks).
 
@@ -38,7 +42,9 @@ Costly options: read_data_module with verify="full" runs BREX checks (about 0.1 
 
 Budget: on a large data module call read_data_module with section "outline" first. It returns headings, step numbers, the first sentence of each and the size of each subtree (nodes / chars / warnings), without the body or the references; content.size says how big the full body is. Then read section "content" (optionally with maxNodes) once you know what you need.
 
-An input the server cannot use comes back as {"error": {"code": "...", "path": "/path", "detail": "..."}} (not as a tool failure), in the same shape as s1000d-writer-mcp. code is "file-not-found" (the file at that argument does not exist), "no-csdb" (no CSDB folder exists; pass "csdbDirs"), "not-found" (the DMC, PMC or ICN is not in the CSDB) or "input-error" (the argument is malformed or missing). path names the argument to fix. Fix it and call again. Code "outside-allowed-dirs" means a path argument is outside the folders the user allowed (S1000D_ALLOWED_DIRS, or "allowedDirs" in the config file; listed in allowedDirs): nothing was read or written. Use a path inside one of them; do not look for another path to get around it, and tell the user if the file they want is outside.
+An input the server cannot use comes back as {"error": {"code": "...", "path": "/path", "detail": "..."}} (not as a tool failure), in the same shape as s1000d-writer-mcp. code is "file-not-found" (the file at that argument does not exist), "no-csdb" (no CSDB folder is set; tell the user to set it), "not-found" (the DMC, PMC or ICN is not in the CSDB) or "input-error" (the argument is malformed or missing). path names the argument to fix. Fix it and call again.
+
+${LOCATIONS_INSTRUCTIONS}
 
 Every response ends with "_server": {"name", "version", "core"}: the package name and version of the server that answered, and the version of @shuji-bonji/s1000d-core it has loaded. They describe the running process, not what is installed on disk. If they differ from the versions you expect (for example, a version published after the host was started), the host is still running an older process and must be restarted.`;
 
@@ -80,7 +86,8 @@ function withSchemaIssueNotes(obj: Record<string, unknown>): Record<string, unkn
 export function buildServer(): McpServer {
   const server = new McpServer(
     { name: PACKAGE_INFO.name, version: PACKAGE_INFO.version },
-    { instructions: INSTRUCTIONS },
+    // 場所が未設定なら、先頭に IMPORTANT — NOT CONFIGURED を置く（接続ごとに設定を読み直す）
+    { instructions: locationsInstructionsPrefix() + INSTRUCTIONS },
   );
   for (const tool of tools) {
     const handler = toolHandlers[tool.name];
@@ -89,23 +96,27 @@ export function buildServer(): McpServer {
       tool.name,
       {
         description: tool.description,
+        annotations: tool.annotations,
         inputSchema: fromJsonSchema<Record<string, unknown>>(tool.inputSchema),
       },
       async (args) => {
         try {
+          // 0.26.0 で廃止した引数は、黙って無視せずに断る（別の CSDB を読んだと気づかれないため）
+          rejectRemovedArguments(args as Record<string, unknown>, {
+            csdbDirs: CSDB_DIRS_ARGUMENT_REMOVED,
+          });
           const result = await handler(args as Record<string, unknown>);
           return { content: [{ type: 'text' as const, text: responseText(result) }] };
         } catch (error) {
           // 呼び出し側が直せる、想定内の失敗は isError にせず、writer と同じ形で返す
-          // ツールの引数のパスが、許可したフォルダー（S1000D_ALLOWED_DIRS）の外。読み書きする前に断っている
-          if (error instanceof OutsideAllowedDirsError) {
+          // ツールの引数のパスが、設定した場所の外・未設定・廃止した引数。読み書きする前に断っている
+          if (error instanceof LocationError) {
             const body = {
               error: {
-                code: 'outside-allowed-dirs',
+                code: error.code,
                 path: `/${error.argument}`,
-                detail: error.message,
-                reason: error.reason,
-                allowedDirs: error.allowedDirs,
+                detail: error.detail,
+                ...error.extra,
               },
             };
             return { content: [{ type: 'text' as const, text: responseText(body) }] };

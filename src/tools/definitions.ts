@@ -6,13 +6,20 @@ import type { JsonSchemaType, Tool } from '@modelcontextprotocol/server';
 
 export type ToolDefinition = Omit<Tool, 'inputSchema'> & { inputSchema: JsonSchemaType };
 
+/**
+ * 0.26.0 で廃止した引数。スキーマに残すのは、渡されたときに SDK の入力検証ではなく "argument-removed" で、
+ * 代わりの設定を返すため（server.ts）
+ */
 const csdbDirsParam = {
-  type: 'array',
-  items: { type: 'string' },
+  deprecated: true,
   description:
-    'CSDB folders to search for data modules by DMC, referenced objects, ACT/CCT/PCT and BREX (default: S1000D_CSDB_DIR / the config file). When given, these folders replace S1000D_CSDB_DIR and the csdbDirs of the config file (they are not added to them); folders that do not exist are skipped and reported in _notes.',
+    'REMOVED in 0.26.0 — do not pass. The CSDB is set when the server starts (S1000D_CSDB_DIR or "csdbDirs" in ~/.config/s1000d-stack/config.json); passing this returns the error "argument-removed".',
 } as const;
-const pathParam = { type: 'string', description: 'File path of the document.' } as const;
+const pathParam = {
+  type: 'string',
+  description:
+    'File path of the document: absolute, or relative to a CSDB folder or an input folder (S1000D_INPUT_DIRS). It must be inside one of them.',
+} as const;
 const xmlParam = {
   type: 'string',
   description: 'The document as an XML string (alternative to path; max 5 MB).',
@@ -43,6 +50,7 @@ const verifyParam = {
 export const tools: ToolDefinition[] = [
   {
     name: 'list_data_modules',
+    annotations: { readOnlyHint: true, openWorldHint: false },
     description:
       'List the CSDB objects (data modules by default; optionally publication modules, DML, DDN, IMF, UPF, ICN) in the CSDB folders with DMC parts, techName/infoName, issue, language, schema name (descript/proced/…), S1000D issue and applicability display text. A DML or DDN row also carries its code, issue date, entry/item count and a reconciliation summary against the CSDB (found / issue-mismatch / not-found / not-checked; for a DML also how many DMs and PMs it does not list). Filter by modelIdentCode, systemCode, infoCode, schemaName or title text. Paged with offset/limit.',
     inputSchema: {
@@ -90,6 +98,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: 'read_data_module',
+    annotations: { readOnlyHint: true, openWorldHint: false },
     description:
       'Read one data module as structure, not XML: identification and status (DMC, issue, language, title, BREX ref, QA, DM-level applicability), the body as a tree of blocks (sections, paragraphs, lists, tables, figures with ICN, warnings/cautions/notes, numbered steps, requirements; processes and fault isolation too), the reference list at the head of the content when the data module has one (content.refs: targets and the titles written there), the references it makes, ALWAYS a "verification" status (XSD by default) and ALWAYS "securityClassification" (the data module\'s value and the values carried by elements in the body, uninterpreted) at the top of the response. section "outline" returns a summary (headings, step numbers, first sentence, size of each subtree) for deciding what to read. Applicability of each block is evaluated for the given product (applicable / notApplicable / undetermined); without a product, only display texts are returned — assert expressions are never returned.',
     inputSchema: {
@@ -135,6 +144,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: 'read_publication_module',
+    annotations: { readOnlyHint: true, openWorldHint: false },
     description:
       'Read a publication module (PMC) as a table of contents: the pmEntry tree with titles, and for each dmRef/pmRef the resolved target (file, techName/infoName, issue) from the CSDB. Also returns the PM identification and a verification status.',
     inputSchema: {
@@ -155,6 +165,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: 'resolve_reference',
+    annotations: { readOnlyHint: true, openWorldHint: false },
     description:
       'Resolve one reference to a CSDB object: a DMC, a PMC, or an ICN (file name or entity name). Returns the file path(s), issue(s) and title. For an ICN, pass "fromPath" of the data module whose DOCTYPE declares the entity to get the declared file and notation.',
     inputSchema: {
@@ -165,7 +176,8 @@ export const tools: ToolDefinition[] = [
         icn: { type: 'string', description: 'ICN (entity name or file name) to resolve.' },
         fromPath: {
           type: 'string',
-          description: 'Data module whose DOCTYPE declares the ICN entity (optional).',
+          description:
+            'Data module whose DOCTYPE declares the ICN entity (optional). Absolute, or relative to a CSDB folder or an input folder; it must be inside one of them.',
         },
         csdbDirs: csdbDirsParam,
       },
@@ -174,6 +186,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: 'describe_applicability',
+    annotations: { readOnlyHint: true, openWorldHint: false },
     description:
       'Describe the applicability vocabulary of a data module so a product can be chosen: the ACT product attributes (ids, names, enumerations/patterns, which one identifies the product), the CCT condition types and conditions, the PCT products (ready-made product values), the applic statements in the data module (ids and display texts), and which attributes used by the statements have no value in the PCT. Nothing is evaluated here; pass the chosen values as "product" to read_data_module.',
     inputSchema: {
@@ -189,6 +202,7 @@ export const tools: ToolDefinition[] = [
   },
   {
     name: 'read_icn_metadata',
+    annotations: { readOnlyHint: true, openWorldHint: false },
     description:
       'Read an ICN metadata file (IMF, icnmetadata.xsd): ICN, issue, title, keywords, security, source/originator and other status items as a flat list, plus the related ICN files found in the CSDB.',
     inputSchema: {
