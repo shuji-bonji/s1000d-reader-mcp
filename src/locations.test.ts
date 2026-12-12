@@ -169,3 +169,47 @@ describe('XML でないファイルの中身を応答に入れない', () => {
     }
   });
 });
+
+describe('list_inputs（0.27.0）', () => {
+  it('入力の置き場所のファイルを、渡せる値（argument）付きで返し、外と CSDB は返さない', async () => {
+    configure();
+    mkdirSync(join(A, 'dm'), { recursive: true });
+    writeFileSync(join(A, 'dm', 'listed.xml'), '<a/>');
+    writeFileSync(join(C, 'DMC-IN-CSDB.XML'), '<a/>');
+    const r = await call('list_inputs', { extensions: ['.xml'] });
+    expect(r.isError).toBe(false);
+    expect(r.data.inputDirs).toEqual([A]);
+    const f = r.data.files.find((x: { path: string }) => x.path === 'dm/listed.xml');
+    expect(f).toMatchObject({ inputDir: 0, argument: 'dm/listed.xml' });
+    expect(r.text).not.toContain('DMC-IN-CSDB');
+    expect(r.text).not.toContain(OUT);
+    expect(r.text).not.toContain(SECRET);
+    // 返した argument は、そのまま read_data_module の path に渡せる（形が違うので input-error までは進む）
+    const read = await call('read_data_module', { path: f.argument });
+    expect(read.data.error?.code).not.toBe('outside-locations');
+    expect(read.data.error?.code).not.toBe('file-not-found');
+  });
+
+  it('under で外へ出ようとすると outside-locations（/under）', async () => {
+    configure();
+    const r = await call('list_inputs', { under: '../' + OUT.split('/').pop() });
+    expect(r.data.error).toMatchObject({ code: 'outside-locations', path: '/under' });
+    expect(r.text).not.toContain(SECRET);
+  });
+
+  it('CSDB だけなら input-dirs-not-set、何も無ければ locations-not-set', async () => {
+    process.env.S1000D_CSDB_DIR = C;
+    expect((await call('list_inputs', {})).data.error.code).toBe('input-dirs-not-set');
+    delete process.env.S1000D_CSDB_DIR;
+    expect((await call('list_inputs', {})).data.error.code).toBe('locations-not-set');
+  });
+
+  it('上限: limit を超える分は _notes で次の offset を示す', async () => {
+    configure();
+    for (let i = 0; i < 3; i++) writeFileSync(join(A, `page-${i}.json`), '{}');
+    const r = await call('list_inputs', { match: 'page-', limit: 2 });
+    expect(r.data.total).toBe(3);
+    expect(r.data.files).toHaveLength(2);
+    expect(r.data._notes.join(' ')).toContain('offset 2');
+  });
+});

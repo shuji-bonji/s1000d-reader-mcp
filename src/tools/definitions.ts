@@ -220,4 +220,46 @@ export const tools: ToolDefinition[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'list_inputs',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    description:
+      'List the files in the input folders (S1000D_INPUT_DIRS or "inputDirs" in the config file; read only): drafts, manuals (JSON), assets and copies of data modules kept outside the CSDB. Each file has "path" (relative to its input folder, "/" separated) and "argument", the value to pass as path / manualPath / fromPath and so on (an absolute path when the same relative path is also in another folder). Only the input folders are listed; the CSDB is listed by list_data_modules. Hidden names, node_modules and symbolic links are not listed. Filter with under (a subfolder), extensions and match (text in the file name). Depth (maxDepth, default 5, max 20) and the number of entries looked at are limited; dirsBeyondMaxDepth and entryLimitReached say when the list is not complete. Paged with offset/limit.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        under: {
+          type: 'string',
+          description:
+            'List only this folder of each input folder, relative to it (e.g. "dm" or "2026-12-12"). Absolute paths and paths that leave the input folder are refused.',
+        },
+        extensions: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'File extensions to keep, case-insensitive (e.g. [".xml", ".json"]).',
+        },
+        match: {
+          type: 'string',
+          description: 'Case-insensitive text the file name must contain.',
+        },
+        maxDepth: {
+          type: 'number',
+          description:
+            'How many folder levels to go down (0: only the top of each folder; default 5, max 20).',
+          default: 5,
+        },
+        offset: {
+          type: 'number',
+          description: 'Index of the first file (default 0).',
+          default: 0,
+        },
+        limit: {
+          type: 'number',
+          description: 'Files per call (default 200, max 1000).',
+          default: 200,
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ];

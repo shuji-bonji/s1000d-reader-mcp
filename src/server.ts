@@ -38,6 +38,8 @@ Reading results: if verification.schema is schema-not-found or invalid, the stru
 
 Change marking: identAndStatus.reasonForUpdates lists the reasons for update (id, updateReasonType, updateHighlight, paragraphs) as written. A node or a reference whose element carries changeType / changeMark / reasonForUpdateRefIds has them in "change". content.changeMarks lists every element of the data module that carries one of the three attributes, and every changeInline, with its path — including elements that are not nodes (a title, a table row, a paragraph joined into the text of a step) and elements of data modules that are not structured. The values are returned as written; the server does not say what was changed or whether the marking follows the specification. References to the specification (modelIdentCode "S1000D") are not listed as unresolved.
 
+Finding files: list_inputs lists the files in the input folders (read only) with the value to pass as path; list_data_modules lists the CSDB. Use these instead of guessing a path. list_inputs never shows what is outside the input folders.
+
 Costly options: read_data_module with verify="full" runs BREX checks (about 0.1 s per data module). list_data_modules reads every file for titles; narrow with filter.
 
 Budget: on a large data module call read_data_module with section "outline" first. It returns headings, step numbers, the first sentence of each and the size of each subtree (nodes / chars / warnings), without the body or the references; content.size says how big the full body is. Then read section "content" (optionally with maxNodes) once you know what you need.

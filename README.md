@@ -18,6 +18,7 @@ An MCP server that lets an LLM read S1000D® data modules and publication module
 | `resolve_reference` | Resolves a DMC, PMC or ICN to a file in the CSDB. For an ICN it also returns the DOCTYPE declaration of the referencing DM (file name and NOTATION) |
 | `describe_applicability` | Returns the applicability vocabulary: product attributes from the ACT (id, name, enumerations, identifiers), conditions from the CCT, products from the PCT (values that can be passed to `product` as they are), the `applic` statements of the DM (id and display text), and attributes to which the PCT assigns no value. It evaluates nothing |
 | `read_icn_metadata` | Reads an ICN metadata file (IMF): ICN, issue, title, keywords, security classification and a list of the items in the status section |
+| `list_inputs` | Lists the files in the input folders (`S1000D_INPUT_DIRS`; read only) with the value to pass as the path. Filters by subfolder, extension and name; depth and count are limited. Hidden names, `node_modules` and symbolic links are left out |
 
 ### Reading applicability
 
@@ -55,7 +56,7 @@ Every `read_data_module` and `read_publication_module` response starts with `sec
 | `S1000D_INPUT_DIRS` | Input folders: folders outside the CSDB whose files tools may read (`path`, `fromPath`). Read only. Several folders can be given, separated by `:` (`;` on Windows). It can also be set with `inputDirs` in the config file |
 | `S1000D_HTTP_TOKEN` | The token required when started with `--http` (at least 16 characters). When set, requests to the MCP endpoint must carry `Authorization: Bearer <token>`. It is required when `--host` is not a loopback address |
 
-There is no tool argument for folders: the CSDB and the input folders are set only here (or in the config file). Since 0.26.0, passing `csdbDirs` returns `argument-removed`. Path arguments (`path`, `fromPath`) take an absolute path or a path relative to an input folder or the CSDB (for example `dm/DMC-….XML`), and must be inside one of them. When neither is set, every call that takes a path is refused with `locations-not-set`, and the server says so at startup and at the top of its instructions; calls that pass the document as `xml` still work. CSDB folders that do not exist are skipped and listed in `_notes` of the response. There is no tool that lists or searches the input folders: the LLM uses paths the user gives, or that a manual names.
+There is no tool argument for folders: the CSDB and the input folders are set only here (or in the config file). Since 0.26.0, passing `csdbDirs` returns `argument-removed`. Path arguments (`path`, `fromPath`) take an absolute path or a path relative to an input folder or the CSDB (for example `dm/DMC-….XML`), and must be inside one of them. When neither is set, every call that takes a path is refused with `locations-not-set`, and the server says so at startup and at the top of its instructions; calls that pass the document as `xml` still work. CSDB folders that do not exist are skipped and listed in `_notes` of the response. To find a file in the input folders, the LLM calls `list_inputs` of s1000d-reader-mcp (0.27.0 and later), which returns the value to pass as the path; without it, the LLM uses paths the user gives, or that a manual names.
 
 ### Errors
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.27.0 (2026-12-12)
+
+依存の `@shuji-bonji/s1000d-core` を `^0.33.0` に上げました。
+
+- 入力の置き場所（`S1000D_INPUT_DIRS`・`inputDirs`）のファイルを一覧するツール `list_inputs` を足しました。読むだけです（`readOnlyHint: true`）。
+  - 各ファイルに、置き場所からの相対パス `path` と、`path`・`manualPath`・`fromPath` などにそのまま渡せる値 `argument` を返します。同じ相対パスが他の置き場所や CSDB にもあるときは、`argument` が絶対パスになります。
+  - CSDB の中は返しません（DM などは `list_data_modules`）。置き場所の外・ドットで始まる名前・`node_modules`・シンボリックリンクも返しません。
+  - `under`・`extensions`・`match` で絞り、`offset`・`limit` で分けて受け取ります。深さ（`maxDepth`、既定 5・最大 20）と見る項目の数に上限があり、上限に当たったときは `_notes` で知らせます。
+  - 入力の置き場所が無いときは `input-dirs-not-set`、CSDB も無いときは `locations-not-set` を返します。`under` が外へ出るときは `outside-locations`（`/under`）です。
+- instructions に、ファイルを探すときは `list_inputs`（入力の置き場所）と `list_data_modules`（CSDB）を使い、パスを推測しないことを書きました。
+
 ## 0.26.0 (2026-12-12)
 
 場所の設定を目的ごとに分けた `@shuji-bonji/s1000d-core` 0.32.0 に合わせました。依存を `^0.32.0` に上げました。**破壊的な変更です。**

@@ -7,6 +7,7 @@ import {
   collectReferences,
   defaultXmlEngine,
   findApplicTables,
+  listInputFiles,
   formatDmc,
   formatPmc,
   parseDmc,
@@ -757,7 +758,42 @@ async function readIcnMetadata(args: Args) {
   };
 }
 
+/** 入力の置き場所の一覧（0.27.0）。CSDB は list_data_modules */
+async function listInputs(args: Args) {
+  const r = listInputFiles({
+    under: str(args.under),
+    extensions: strArray(args.extensions),
+    match: str(args.match),
+    maxDepth: typeof args.maxDepth === 'number' ? args.maxDepth : undefined,
+    offset: typeof args.offset === 'number' ? args.offset : undefined,
+    limit: typeof args.limit === 'number' ? args.limit : undefined,
+  });
+  const notes: string[] = [
+    'Pass "argument" of a file as it is to path / manualPath / fromPath and so on. The input folders are read only: s1000d-writer-mcp does not write back into them.',
+  ];
+  if (r.offset + r.files.length < r.total)
+    notes.push(
+      `More files: call again with offset ${r.offset + r.files.length} (total ${r.total}).`,
+    );
+  if (r.dirsBeyondMaxDepth > 0)
+    notes.push(
+      `${r.dirsBeyondMaxDepth} folder(s) deeper than maxDepth were not opened; raise maxDepth or use "under" to look inside.`,
+    );
+  if (r.entryLimitReached)
+    notes.push(
+      'Stopped after the maximum number of entries looked at; the list and total are NOT complete. Narrow with "under".',
+    );
+  if (r.skippedLinks > 0)
+    notes.push(`${r.skippedLinks} symbolic link(s) were not followed and are not listed.`);
+  if (r.underMissingIn.length > 0)
+    notes.push(
+      `"under" is not a folder in input folder(s) ${r.underMissingIn.join(', ')} (index in inputDirs).`,
+    );
+  return { ...r, _notes: notes };
+}
+
 export const toolHandlers: Record<string, ToolHandler> = {
+  list_inputs: listInputs,
   list_data_modules: listDataModules,
   read_data_module: readDataModule,
   read_publication_module: readPublicationModule,
